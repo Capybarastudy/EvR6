@@ -200,6 +200,8 @@ textarea:focus{outline:3px solid rgba(201,150,43,.35)}
    <div class="tt"><div class="eyebrow">Lernpfad · EvR 6 · Jesus von Nazareth</div><h1>Unterwegs mit Jesus durch Galiläa</h1></div>
    <div class="score" id="score"><svg viewBox="-15 -7 26 14" class="fi" aria-hidden="true"><path d="M-9,0 C-4,-6 5,-6 9,0 C5,6 -4,6 -9,0Z M-8,0 L-14,-5 L-14,5Z" fill="currentColor"/><circle cx="4.5" cy="-1" r="1.2" fill="#fff"/></svg><div><b data-total>0</b><small>von <span data-max></span> Fischen</small></div><div class="bar"><i data-bar></i></div></div>
   </div>
+  <div class="card" id="lehrer-box" hidden style="border-color:var(--c-start);background:#f3f0ff"><b style="color:var(--c-start)">Lehrkraft-Modus:</b> Alle Stationen sind offen. <b>Code prüfen:</b>
+   <div class="row" style="margin-top:8px"><input id="lc-name" class="nameinp" style="font-size:16px;width:200px" placeholder="Vorname"><input id="lc-code" class="nameinp" style="font-size:16px;width:140px" placeholder="z. B. 101-49" inputmode="numeric"><button class="btn small" id="lc-go">Prüfen</button><span id="lc-res" style="font-weight:700"></span></div></div>
   <div class="leit"><span>Leitfrage:</span> Wer ist dieser Jesus – und woran merkt man, dass das Reich Gottes nahe ist?</div>
   <div class="mapbox"><svg class="map" viewBox="0 0 1000 640" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Karte von Galiläa mit den Stationen">
 <defs>
@@ -323,7 +325,10 @@ const KEY="evr6-jesus-galilaea-v1";
 const blank={name:"",a:{},first:{},ok:{},done:{},pos:{},chk:{}};
 let S=JSON.parse(JSON.stringify(blank));
 try{const raw=localStorage.getItem(KEY); if(raw) S=Object.assign(S,JSON.parse(raw));}catch(e){}
-if(location.hash==="#neu"){try{localStorage.removeItem(KEY)}catch(e){} S=JSON.parse(JSON.stringify(blank)); try{history.replaceState(null,"",location.pathname)}catch(e){}}
+const QS=new URLSearchParams(location.search), LEHRER=QS.has("lehrer")||location.hash==="#lehrer";
+if(QS.has("neu")||location.hash==="#neu"){try{localStorage.removeItem(KEY)}catch(e){} S=JSON.parse(JSON.stringify(blank)); try{history.replaceState(null,"",location.pathname+(LEHRER?"?lehrer":""))}catch(e){}}
+function pcode(name,t){ const n=String(name||"").trim().toLowerCase().replace(/\s+/g," "); let h=7; for(const c of n+"|"+t) h=(h*31+c.charCodeAt(0))%9973; return t+"-"+(h%90+10); }
+function rang(t){ return t>=115?"Menschenfischer-Profi":t>=90?"Unterwegs mit Jesus":t>=60?"Auf dem Weg":"Gerade aufgebrochen"; }
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
 const esc=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const strip=s=>String(s||"").replace(/<[^>]+>/g,"");
@@ -342,7 +347,7 @@ const stOf=id=>ST.find(s=>s.id===id);
 function hash(s){let h=2166136261;for(const c of String(s)){h^=c.charCodeAt(0);h=Math.imul(h,16777619);}return h>>>0;}
 function perm(n,seed,noId){const a=[...Array(n).keys()];let x=seed||1;for(let i=n-1;i>0;i--){x=(Math.imul(x,1103515245)+12345)>>>0;const j=(x>>>8)%(i+1);[a[i],a[j]]=[a[j],a[i]];}
   if(noId&&a.every((v,i)=>v===i)) a.reverse(); return a;}
-const isOpen=id=>{ if(id==="S") return true; if(WAHL.includes(id)) return !!S.done.T; const i=ORDER.indexOf(id); return !!S.done[ORDER[i-1]]; };
+const isOpen=id=>{ if(LEHRER||id==="S") return true; if(WAHL.includes(id)) return !!S.done.T; const i=ORDER.indexOf(id); return !!S.done[ORDER[i-1]]; };
 const nextId=()=>ORDER.find(id=>!S.done[id]);
 
 /* ---------- kleine Effekte ---------- */
@@ -569,7 +574,7 @@ function sections(){
 function buildPages(target){
   target.innerHTML=""; const secs=sections(); let page=null, inner=null, num=0;
   const newPage=()=>{ num++; page=document.createElement('div'); page.className="sheet"; page.style.height="1123px"; page.style.overflow="hidden";
-    page.innerHTML=`<div class="sband"></div><div class="pin2">${num===1?`<h4>Unterwegs mit Jesus durch Galiläa</h4><div class="meta"><span>Lernpfad EvR 6 · ${esc(S.name||"")}</span><span>${total()} von ${MAX} Fischen</span></div>`:""}<div class="pinner"></div></div><div class="fnote"><span>Unterwegs mit Jesus durch Galiläa</span><span>Seite ${num}</span></div>`;
+    page.innerHTML=`<div class="sband"></div><div class="pin2">${num===1?`<h4>Unterwegs mit Jesus durch Galiläa</h4><div class="meta"><span>Lernpfad EvR 6 · ${esc(S.name||"")}</span><span>${total()} von ${MAX} Fischen · ${rang(total())}</span><span>Prüfcode ${pcode(S.name,total())}</span></div>`:""}<div class="pinner"></div></div><div class="fnote"><span>Unterwegs mit Jesus durch Galiläa</span><span>Seite ${num}</span></div>`;
     target.append(page); inner=page.querySelector('.pinner'); };
   newPage();
   secs.forEach(h=>{ const d=document.createElement('div'); d.innerHTML=h; const el=d.firstElementChild; inner.append(el);
@@ -591,7 +596,7 @@ function makePdf(imgs){
   push(x+`trailer\n<< /Size ${tot} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`);
   return new Blob(parts,{type:"application/pdf"}); }
 function pdfStep(box){
-  box.innerHTML=`<div class="card reward"><h3>${total()} von ${MAX} Fischen!</h3><div class="sentence" style="max-width:680px;margin:10px auto">${sentence()}</div>
+  box.innerHTML=`<div class="card reward"><h3>${total()} von ${MAX} Fischen!</h3><p style="font-weight:800;color:var(--teal);margin:0">Dein Rang: ${rang(total())} · Prüfcode ${pcode(S.name,total())}</p><div class="sentence" style="max-width:680px;margin:10px auto">${sentence()}</div>
     <p>Tippe auf den Knopf. Deine PDF wird erstellt und heruntergeladen. Öffne sie dann mit „Teilen → GoodNotes“.</p>
     <div class="row" style="justify-content:center"><button class="btn big" data-pdf>PDF für GoodNotes erstellen</button><button class="btn sec" data-home>Zur Karte</button></div><p data-st aria-live="polite" style="font-weight:700"></p></div>
     <details><summary style="font-weight:800;cursor:pointer">Vorschau der PDF ansehen</summary><div class="sheet-wrap"><div data-prev style="display:flex;flex-direction:column;gap:16px"></div></div></details>`;
@@ -614,7 +619,12 @@ function pdfStep(box){
 document.getElementById('reset').onclick=()=>{const b=document.getElementById('reset-box');b.hidden=false;b.scrollIntoView({behavior:"smooth",block:"center"});};
 document.getElementById('reset-no').onclick=()=>{document.getElementById('reset-box').hidden=true};
 document.getElementById('reset-yes').onclick=()=>{ try{localStorage.removeItem(KEY)}catch(e){} S=JSON.parse(JSON.stringify(blank)); document.getElementById('reset-box').hidden=true; home(); toast("Alles zurückgesetzt – viel Spaß beim neuen Start!"); };
-window.__S=()=>S; window.__W=W; window.__MAX=MAX;
+if(LEHRER){ const lb=document.getElementById('lehrer-box'); lb.hidden=false;
+  const go=()=>{ const n=document.getElementById('lc-name').value, c=document.getElementById('lc-code').value.trim(), m=/^(\d+)\s*-\s*(\d+)$/.exec(c), r=document.getElementById('lc-res');
+    if(!m){ r.innerHTML='<span class="no">Bitte den Code so eingeben: 101-49</span>'; return; }
+    r.innerHTML=pcode(n,+m[1])===(+m[1]+"-"+(+m[2]))?`<span class="yes">✓ Code passt</span> – ${+m[1]} Fische, Rang „${rang(+m[1])}“.`:'<span class="no">✗ Code passt nicht.</span> Name genau wie im Lernpfad geschrieben?'; };
+  document.getElementById('lc-go').onclick=go; }
+window.__pcode=pcode; window.__S=()=>S; window.__W=W; window.__MAX=MAX;
 home();
 })();
 </script>
